@@ -17,9 +17,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.fitness.squatcounter.blocker.BlockerScreen
 import com.fitness.squatcounter.blocker.BlockerViewModel
-import com.fitness.squatcounter.ui.HomeScreen
+import com.fitness.squatcounter.ui.HistoryScreen
 import com.fitness.squatcounter.ui.SquatScreen
 import com.fitness.squatcounter.ui.SquatViewModel
+import com.fitness.squatcounter.ui.TodayScreen
+import com.fitness.squatcounter.ui.TodayViewModel
 import com.fitness.squatcounter.updater.AppUpdateManager
 import com.fitness.squatcounter.updater.UpdateDialog
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -27,7 +29,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** The three screens: exercise list, a workout, and the blocker settings. */
-private enum class AppScreen { HOME, WORKOUT, BLOCKER }
+private enum class AppScreen { HOME, HISTORY, WORKOUT, BLOCKER }
 
 class MainActivity : ComponentActivity() {
 
@@ -45,6 +47,15 @@ class MainActivity : ComponentActivity() {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 return BlockerViewModel(applicationContext) as T
+            }
+        }
+    }
+
+    private val todayViewModel: TodayViewModel by viewModels {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return TodayViewModel(applicationContext) as T
             }
         }
     }
@@ -82,16 +93,21 @@ class MainActivity : ComponentActivity() {
             val blockerState by blockerViewModel.uiState.collectAsState()
 
             when (AppScreen.valueOf(screenName)) {
-                AppScreen.HOME -> HomeScreen(
-                    balanceSeconds = uiState.creditBalanceSeconds,
-                    blockerActive = blockerState.serviceEnabled && blockerState.serviceConnected,
+                AppScreen.HOME -> TodayScreen(
+                    viewModel = todayViewModel,
                     onSelectExercise = { type ->
                         viewModel.selectExercise(type)
                         // Start from a clean slate: no leftover summary from an earlier session.
                         viewModel.resetCounter()
                         screenName = AppScreen.WORKOUT.name
                     },
-                    onOpenBlocker = { screenName = AppScreen.BLOCKER.name }
+                    onOpenSettings = { screenName = AppScreen.BLOCKER.name },
+                    onManageApps = { screenName = AppScreen.BLOCKER.name },
+                    onOpenHistory = { screenName = AppScreen.HISTORY.name }
+                )
+
+                AppScreen.HISTORY -> HistoryScreen(
+                    onOpenToday = { screenName = AppScreen.HOME.name }
                 )
 
                 AppScreen.WORKOUT -> SquatScreen(
