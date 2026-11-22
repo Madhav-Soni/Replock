@@ -4,6 +4,13 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
@@ -23,6 +30,7 @@ import com.fitness.squatcounter.ui.HistoryViewModel
 import com.fitness.squatcounter.ui.ProfileScreen
 import com.fitness.squatcounter.ui.SettingsScreen
 import com.fitness.squatcounter.ui.SettingsViewModel
+import com.fitness.squatcounter.ui.SplashScreen
 import com.fitness.squatcounter.ui.SquatScreen
 import com.fitness.squatcounter.ui.SquatViewModel
 import com.fitness.squatcounter.ui.TodayScreen
@@ -105,6 +113,13 @@ class MainActivity : ComponentActivity() {
             var screenName by rememberSaveable { mutableStateOf(AppScreen.HOME.name) }
             val uiState by viewModel.uiState.collectAsState()
 
+            // Splash for about a second. Today is composed underneath, so it is ready when the splash fades.
+            var showSplash by rememberSaveable { mutableStateOf(true) }
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(1_200L)
+                showSplash = false
+            }
+
             // Phone Back: sub-screens go up one level. A workout handles Back itself.
             BackHandler(
                 enabled = screenName != AppScreen.HOME.name && screenName != AppScreen.WORKOUT.name
@@ -115,6 +130,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            Box(modifier = Modifier.fillMaxSize()) {
             when (AppScreen.valueOf(screenName)) {
                 AppScreen.HOME -> TodayScreen(
                     viewModel = todayViewModel,
@@ -162,6 +178,14 @@ class MainActivity : ComponentActivity() {
                     viewModel = settingsViewModel,
                     onBack = { screenName = AppScreen.SETTINGS.name }
                 )
+            }
+
+            AnimatedVisibility(
+                visible = showSplash,
+                exit = fadeOut(animationSpec = tween(durationMillis = 350))
+            ) {
+                SplashScreen()
+            }
             }
 
             UpdateDialog(
