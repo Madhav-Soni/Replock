@@ -3,6 +3,7 @@ package com.fitness.squatcounter
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
@@ -15,9 +16,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.fitness.squatcounter.blocker.BlockerScreen
-import com.fitness.squatcounter.blocker.BlockerViewModel
+import com.fitness.squatcounter.ui.AddBlockedAppsScreen
+import com.fitness.squatcounter.ui.DailyAllowanceScreen
 import com.fitness.squatcounter.ui.HistoryScreen
+import com.fitness.squatcounter.ui.HistoryViewModel
+import com.fitness.squatcounter.ui.ProfileScreen
+import com.fitness.squatcounter.ui.SettingsScreen
+import com.fitness.squatcounter.ui.SettingsViewModel
 import com.fitness.squatcounter.ui.SquatScreen
 import com.fitness.squatcounter.ui.SquatViewModel
 import com.fitness.squatcounter.ui.TodayScreen
@@ -28,8 +33,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** The three screens: exercise list, a workout, and the blocker settings. */
-private enum class AppScreen { HOME, HISTORY, WORKOUT, BLOCKER }
+/** The screens: Today, History, a workout, Settings and its three sub-screens. */
+private enum class AppScreen { HOME, HISTORY, WORKOUT, SETTINGS, ADD_APPS, ALLOWANCE, PROFILE }
 
 class MainActivity : ComponentActivity() {
 
@@ -42,11 +47,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val blockerViewModel: BlockerViewModel by viewModels {
+    private val settingsViewModel: SettingsViewModel by viewModels {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return BlockerViewModel(applicationContext) as T
+                return SettingsViewModel(applicationContext) as T
             }
         }
     }
@@ -56,6 +61,15 @@ class MainActivity : ComponentActivity() {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 return TodayViewModel(applicationContext) as T
+            }
+        }
+    }
+
+    private val historyViewModel: HistoryViewModel by viewModels {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return HistoryViewModel(applicationContext) as T
             }
         }
     }
@@ -90,7 +104,16 @@ class MainActivity : ComponentActivity() {
             val updateState by updateManager.updateState.collectAsState()
             var screenName by rememberSaveable { mutableStateOf(AppScreen.HOME.name) }
             val uiState by viewModel.uiState.collectAsState()
-            val blockerState by blockerViewModel.uiState.collectAsState()
+
+            // Phone Back: sub-screens go up one level. A workout handles Back itself.
+            BackHandler(
+                enabled = screenName != AppScreen.HOME.name && screenName != AppScreen.WORKOUT.name
+            ) {
+                screenName = when (AppScreen.valueOf(screenName)) {
+                    AppScreen.ADD_APPS, AppScreen.ALLOWANCE, AppScreen.PROFILE -> AppScreen.SETTINGS.name
+                    else -> AppScreen.HOME.name
+                }
+            }
 
             when (AppScreen.valueOf(screenName)) {
                 AppScreen.HOME -> TodayScreen(
@@ -101,13 +124,15 @@ class MainActivity : ComponentActivity() {
                         viewModel.resetCounter()
                         screenName = AppScreen.WORKOUT.name
                     },
-                    onOpenSettings = { screenName = AppScreen.BLOCKER.name },
-                    onManageApps = { screenName = AppScreen.BLOCKER.name },
+                    onOpenSettings = { screenName = AppScreen.SETTINGS.name },
+                    onManageApps = { screenName = AppScreen.SETTINGS.name },
                     onOpenHistory = { screenName = AppScreen.HISTORY.name }
                 )
 
                 AppScreen.HISTORY -> HistoryScreen(
-                    onOpenToday = { screenName = AppScreen.HOME.name }
+                    viewModel = historyViewModel,
+                    onOpenToday = { screenName = AppScreen.HOME.name },
+                    onOpenSettings = { screenName = AppScreen.SETTINGS.name }
                 )
 
                 AppScreen.WORKOUT -> SquatScreen(
@@ -115,9 +140,27 @@ class MainActivity : ComponentActivity() {
                     onBack = { screenName = AppScreen.HOME.name }
                 )
 
-                AppScreen.BLOCKER -> BlockerScreen(
-                    viewModel = blockerViewModel,
-                    onBack = { screenName = AppScreen.HOME.name }
+                AppScreen.SETTINGS -> SettingsScreen(
+                    viewModel = settingsViewModel,
+                    onBack = { screenName = AppScreen.HOME.name },
+                    onAddApps = { screenName = AppScreen.ADD_APPS.name },
+                    onAllowance = { screenName = AppScreen.ALLOWANCE.name },
+                    onProfile = { screenName = AppScreen.PROFILE.name }
+                )
+
+                AppScreen.ADD_APPS -> AddBlockedAppsScreen(
+                    viewModel = settingsViewModel,
+                    onBack = { screenName = AppScreen.SETTINGS.name }
+                )
+
+                AppScreen.ALLOWANCE -> DailyAllowanceScreen(
+                    viewModel = settingsViewModel,
+                    onBack = { screenName = AppScreen.SETTINGS.name }
+                )
+
+                AppScreen.PROFILE -> ProfileScreen(
+                    viewModel = settingsViewModel,
+                    onBack = { screenName = AppScreen.SETTINGS.name }
                 )
             }
 
@@ -132,7 +175,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // The user may have just changed Accessibility settings.
-        blockerViewModel.refreshStatus()
+        settingsViewModel.refresh()
     }
 
     override fun onPause() {
