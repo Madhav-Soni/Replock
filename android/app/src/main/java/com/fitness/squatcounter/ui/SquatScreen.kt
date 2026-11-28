@@ -60,6 +60,7 @@ import com.fitness.squatcounter.ui.theme.AppColors
 import com.fitness.squatcounter.ui.theme.AppPill
 import com.fitness.squatcounter.ui.theme.CircleIconButton
 import com.fitness.squatcounter.ui.theme.GradientButton
+import com.fitness.squatcounter.ui.theme.Rl
 import com.fitness.squatcounter.ui.theme.SoftButton
 import com.fitness.squatcounter.ui.theme.accent
 import com.fitness.squatcounter.ui.theme.emoji
@@ -264,6 +265,7 @@ private fun TopBar(
         AppChip(
             text = "Debug",
             background = if (showDebug) AppColors.Indigo else AppColors.SurfaceHigh,
+            textColor = if (showDebug) Rl.OnAccent else AppColors.TextPrimary,
             onClick = onToggleDebug
         )
     }

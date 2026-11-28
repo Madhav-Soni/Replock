@@ -4,7 +4,22 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
+import com.fitness.squatcounter.ui.theme.Rl
+import com.fitness.squatcounter.ui.theme.ThemeStore
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
@@ -42,7 +57,29 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** The screens: Today, History, a workout, Settings and its three sub-screens. */
-private enum class AppScreen { HOME, HISTORY, WORKOUT, SETTINGS, ADD_APPS, ALLOWANCE, PROFILE }
+private enum class AppScreen(val depth: Int) {
+    HOME(0), HISTORY(0), SETTINGS(1), WORKOUT(1), ADD_APPS(2), ALLOWANCE(2), PROFILE(2)
+}
+
+/** Deeper screens slide in from the right, going back slides out; same-level tabs cross-fade. */
+private fun screenTransition(from: AppScreen, to: AppScreen): ContentTransform {
+    val ms = 320
+    return when {
+        to.depth > from.depth ->
+            (slideInHorizontally(tween(ms, easing = FastOutSlowInEasing)) { it / 4 } +
+                fadeIn(tween(ms))) togetherWith
+                (slideOutHorizontally(tween(ms, easing = FastOutSlowInEasing)) { -it / 6 } +
+                    fadeOut(tween(ms / 2)))
+        to.depth < from.depth ->
+            (slideInHorizontally(tween(ms, easing = FastOutSlowInEasing)) { -it / 6 } +
+                fadeIn(tween(ms))) togetherWith
+                (slideOutHorizontally(tween(ms, easing = FastOutSlowInEasing)) { it / 4 } +
+                    fadeOut(tween(ms / 2)))
+        else ->
+            (fadeIn(tween(260, delayMillis = 60)) + scaleIn(tween(260, delayMillis = 60), 0.98f)) togetherWith
+                (fadeOut(tween(160)) + scaleOut(tween(160), 0.98f))
+    }
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -86,6 +123,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ThemeStore.load(this)
 
         updateManager = AppUpdateManager(this)
         lifecycleScope.launch {
@@ -130,8 +168,22 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            Box(modifier = Modifier.fillMaxSize()) {
-            when (AppScreen.valueOf(screenName)) {
+            // Status/navigation bar icons follow the theme.
+            SideEffect {
+                val controls = WindowCompat.getInsetsController(window, window.decorView)
+                controls.isAppearanceLightStatusBars = !Rl.isDark
+                controls.isAppearanceLightNavigationBars = !Rl.isDark
+                window.statusBarColor = Rl.Bg.toArgb()
+                window.navigationBarColor = Rl.Bg.toArgb()
+            }
+
+            Box(modifier = Modifier.fillMaxSize().background(Rl.Bg)) {
+            AnimatedContent(
+                targetState = AppScreen.valueOf(screenName),
+                transitionSpec = { screenTransition(initialState, targetState) },
+                label = "screens"
+            ) { screen ->
+            when (screen) {
                 AppScreen.HOME -> TodayScreen(
                     viewModel = todayViewModel,
                     onSelectExercise = { type ->
@@ -178,6 +230,7 @@ class MainActivity : ComponentActivity() {
                     viewModel = settingsViewModel,
                     onBack = { screenName = AppScreen.SETTINGS.name }
                 )
+            }
             }
 
             AnimatedVisibility(

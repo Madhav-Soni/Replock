@@ -2,6 +2,8 @@ package com.fitness.squatcounter.ui
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fitness.squatcounter.ui.theme.Rl
 import com.fitness.squatcounter.ui.theme.RlRingGlyph
+import com.fitness.squatcounter.ui.theme.ThemeStore
+import com.fitness.squatcounter.ui.theme.rlClickable
 
 // ---------------------------------------------------------------------------------------------
 // Settings
@@ -73,19 +77,19 @@ fun SettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Rl.Card)
-                    .clickable {
+                    .rlClickable {
                         context.startActivity(
                             Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     }
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Rl.Card)
                     .padding(16.dp)
             ) {
                 Text(
                     text = "Blocking is off",
-                    color = Rl.Accent,
+                    color = Rl.AccentText,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -163,14 +167,14 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
+                .rlClickable(onClick = onAddApps)
                 .clip(RoundedCornerShape(16.dp))
-                .background(Rl.Accent)
-                .clickable(onClick = onAddApps),
+                .background(Rl.Accent),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = "+  Add blocked apps",
-                color = Rl.Bg,
+                color = Rl.OnAccent,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -184,20 +188,26 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(24.dp))
         SectionTitle("Appearance", null)
         Spacer(modifier = Modifier.height(12.dp))
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(Rl.Card)
-                .padding(16.dp)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text = "Dark · Charcoal & blue",
-                color = Rl.TextPrimary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium
+            ThemeOption(
+                label = "Dark",
+                selected = Rl.isDark,
+                onClick = { ThemeStore.set(context, true) },
+                modifier = Modifier.weight(1f)
             )
-            Text(text = "Pale blue accent", color = Rl.TextMuted, fontSize = 11.sp)
+            ThemeOption(
+                label = "Light",
+                selected = !Rl.isDark,
+                onClick = { ThemeStore.set(context, false) },
+                modifier = Modifier.weight(1f)
+            )
         }
         Spacer(modifier = Modifier.height(24.dp))
     }
@@ -224,17 +234,17 @@ fun AddBlockedAppsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Rl.Accent)
-                    .clickable {
+                    .rlClickable {
                         viewModel.addApps(selected)
                         onBack()
-                    },
+                    }
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Rl.Accent),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = if (selected.isEmpty()) "Save selection" else "Save selection (${selected.size})",
-                    color = Rl.Bg,
+                    color = Rl.OnAccent,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -277,11 +287,11 @@ fun AddBlockedAppsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Rl.Card)
-                    .clickable {
+                    .rlClickable {
                         selected = if (isChecked) selected - app.packageName else selected + app.packageName
                     }
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Rl.Card)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -437,7 +447,7 @@ fun ProfileScreen(
                     if (pending != null) {
                         Text(
                             text = "Lowers to $pending $unit after the cooling-off",
-                            color = Rl.Accent,
+                            color = Rl.AccentText,
                             fontSize = 11.sp
                         )
                     }
@@ -488,9 +498,9 @@ private fun SettingsPage(
                 Box(
                     modifier = Modifier
                         .size(32.dp)
+                        .rlClickable(onClick = onBack)
                         .clip(CircleShape)
-                        .background(Rl.Card)
-                        .clickable(onClick = onBack),
+                        .background(Rl.Card),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -540,9 +550,9 @@ private fun NavRow(title: String, subtitle: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .rlClickable(onClick = onClick)
             .clip(RoundedCornerShape(14.dp))
             .background(Rl.Card)
-            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -555,27 +565,62 @@ private fun NavRow(title: String, subtitle: String, onClick: () -> Unit) {
             )
             Text(text = subtitle, color = Rl.TextMuted, fontSize = 11.sp)
         }
-        Text(text = "›", color = Rl.Accent, fontSize = 22.sp)
+        Text(text = "›", color = Rl.AccentText, fontSize = 22.sp)
+    }
+}
+
+@Composable
+private fun ThemeOption(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val fill by animateColorAsState(
+        targetValue = if (selected) Rl.Accent else Color.Transparent,
+        animationSpec = tween(durationMillis = 220),
+        label = "themeOption"
+    )
+    Box(
+        modifier = modifier
+            .height(44.dp)
+            .rlClickable(onClick = onClick)
+            .clip(RoundedCornerShape(12.dp))
+            .background(fill),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = if (selected) Rl.OnAccent else Rl.TextPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 
 @Composable
 private fun RlSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+    val knobOffset by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (checked) 22.dp else 0.dp,
+        animationSpec = tween(durationMillis = 200),
+        label = "knob"
+    )
     Box(
         modifier = Modifier
             .width(52.dp)
             .height(30.dp)
+            .rlClickable { onChange(!checked) }
             .clip(RoundedCornerShape(50))
             .background(if (checked) Rl.Accent else Rl.CardHigh)
-            .clickable { onChange(!checked) }
             .padding(3.dp)
     ) {
         Box(
             modifier = Modifier
+                .padding(start = knobOffset)
                 .size(24.dp)
-                .align(if (checked) Alignment.CenterEnd else Alignment.CenterStart)
+                .align(Alignment.CenterStart)
                 .clip(CircleShape)
-                .background(if (checked) Rl.Bg else Rl.TextMuted)
+                .background(if (checked) Rl.OnAccent else Rl.TextMuted)
         )
     }
 }
@@ -592,7 +637,7 @@ private fun RlCheck(checked: Boolean) {
         if (checked) {
             Text(
                 text = "✓",
-                color = Rl.Bg,
+                color = Rl.OnAccent,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -616,9 +661,9 @@ private fun StepButton(label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(34.dp)
+            .rlClickable(onClick = onClick)
             .clip(RoundedCornerShape(10.dp))
-            .background(Rl.CardHigh)
-            .clickable(onClick = onClick),
+            .background(Rl.CardHigh),
         contentAlignment = Alignment.Center
     ) {
         Text(

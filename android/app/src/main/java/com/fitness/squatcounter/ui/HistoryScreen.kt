@@ -34,6 +34,7 @@ import com.fitness.squatcounter.ui.theme.Rl
 import com.fitness.squatcounter.ui.theme.RlBottomBar
 import com.fitness.squatcounter.ui.theme.RlSlidersIcon
 import com.fitness.squatcounter.ui.theme.RlTab
+import com.fitness.squatcounter.ui.theme.rlClickable
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -82,9 +83,9 @@ fun HistoryScreen(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
+                        .rlClickable(onClick = onOpenSettings)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Rl.Card)
-                        .clickable(onClick = onOpenSettings),
+                        .background(Rl.Card),
                     contentAlignment = Alignment.Center
                 ) {
                     RlSlidersIcon(color = Rl.TextPrimary, knobBackground = Rl.Card)
@@ -120,14 +121,14 @@ fun HistoryScreen(
                         title = "Earned time",
                         value = earnedLabel(selected.earnedSeconds),
                         caption = "Screen time unlocked",
-                        valueColor = Rl.Accent,
+                        valueColor = Rl.AccentText,
                         modifier = Modifier.weight(1f)
                     )
                     StatCard(
                         title = "Total reps",
                         value = "${selected.reps}",
                         caption = "Workout reps completed",
-                        valueColor = Rl.Accent,
+                        valueColor = Rl.AccentText,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -193,22 +194,22 @@ private fun WeekStrip(
                 Column(
                     modifier = Modifier
                         .width(40.dp)
+                        .rlClickable { onSelect(day.dayStartMs) }
                         .clip(RoundedCornerShape(20.dp))
                         .background(if (isSelected) Rl.Accent else Color.Transparent)
-                        .clickable { onSelect(day.dayStartMs) }
                         .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
                         text = day.weekdayLabel,
-                        color = if (isSelected) Rl.Bg else Rl.TextMuted,
+                        color = if (isSelected) Rl.OnAccent else Rl.TextMuted,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "${day.dayOfMonth}",
-                        color = if (isSelected) Rl.Bg else Rl.TextPrimary,
+                        color = if (isSelected) Rl.OnAccent else Rl.TextPrimary,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -220,7 +221,7 @@ private fun WeekStrip(
                             .background(
                                 when {
                                     !hasActivity -> Color.Transparent
-                                    isSelected -> Rl.Bg
+                                    isSelected -> Rl.OnAccent
                                     else -> Rl.TextMuted
                                 }
                             )
@@ -302,7 +303,7 @@ private fun RepsCard(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clickable { onSelect(d.dayStartMs) },
+                        .rlClickable { onSelect(d.dayStartMs) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Bottom
                 ) {

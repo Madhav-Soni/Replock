@@ -47,6 +47,7 @@ import com.fitness.squatcounter.ui.theme.RlBottomBar
 import com.fitness.squatcounter.ui.theme.RlRingGlyph
 import com.fitness.squatcounter.ui.theme.RlSlidersIcon
 import com.fitness.squatcounter.ui.theme.RlTab
+import com.fitness.squatcounter.ui.theme.rlClickable
 import kotlinx.coroutines.delay
 
 /**
@@ -111,9 +112,9 @@ fun TodayScreen(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier
+                        .rlClickable(onClick = onManageApps)
                         .clip(RoundedCornerShape(50))
                         .background(Rl.Card)
-                        .clickable(onClick = onManageApps)
                         .padding(horizontal = 16.dp, vertical = 7.dp)
                 )
             }
@@ -185,9 +186,9 @@ private fun Header(onOpenSettings: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(40.dp)
+                .rlClickable(onClick = onOpenSettings)
                 .clip(RoundedCornerShape(14.dp))
-                .background(Rl.Card)
-                .clickable(onClick = onOpenSettings),
+                .background(Rl.Card),
             contentAlignment = Alignment.Center
         ) {
             RlSlidersIcon(color = Rl.TextPrimary, knobBackground = Rl.Card)
@@ -241,7 +242,7 @@ private fun HeroCard(balanceSeconds: Int, capSeconds: Int) {
                     } else {
                         "Do a workout to earn time"
                     },
-                    color = if (balanceSeconds > 0) Rl.Good else Rl.Accent,
+                    color = if (balanceSeconds > 0) Rl.Good else Rl.AccentText,
                     fontSize = 13.sp,
                     lineHeight = 16.sp,
                     modifier = Modifier.widthIn(max = 112.dp)
@@ -328,7 +329,7 @@ private fun AppsCard(
                 fontSize = 13.sp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onManageApps)
+                    .rlClickable(onClick = onManageApps)
                     .padding(vertical = 14.dp)
             )
         } else {
@@ -396,7 +397,7 @@ private fun AppRow(app: TodayApp, balanceSeconds: Int) {
 
         Text(
             text = status,
-            color = Rl.Accent,
+            color = Rl.AccentText,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium
         )
@@ -414,9 +415,9 @@ private fun WorkoutRow(workout: TodayWorkout, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .rlClickable(onClick = onClick)
             .clip(RoundedCornerShape(14.dp))
             .background(Rl.Card)
-            .clickable(onClick = onClick)
             .heightIn(min = 48.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically

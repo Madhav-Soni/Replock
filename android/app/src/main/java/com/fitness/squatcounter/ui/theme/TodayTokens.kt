@@ -1,8 +1,18 @@
 package com.fitness.squatcounter.ui.theme
 
+import android.content.Context
+import android.os.SystemClock
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,14 +28,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -35,17 +51,83 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Colors of the new design (sampled from the Figma frames). The orange of the original
- * design is replaced by the pale blue [Accent].
+ * Colors of the app, for the two themes (dark and light). Every screen reads these inside
+ * composables, so changing [isDark] repaints the whole app at once.
+ * [Accent] is the pale blue used for fills. Use [AccentText] when the accent is text on a card,
+ * and [OnAccent] for text or icons drawn on top of an [Accent] fill.
  */
 object Rl {
-    val Bg = Color(0xFF0C0D0F)
-    val Card = Color(0xFF191B1F)
-    val CardHigh = Color(0xFF2C2E33)
-    val Accent = Color(0xFFB4D8FB)
-    val TextPrimary = Color(0xFFF5F5F6)
-    val TextMuted = Color(0xFF9A9FA8)
-    val Good = Color(0xFF9DCFAB)
+    /** True = dark theme, false = light theme. Changed from Settings and saved by [ThemeStore]. */
+    var isDark by mutableStateOf(true)
+
+    val Bg: Color get() = if (isDark) Color(0xFF0C0D0F) else Color(0xFFF3F5F8)
+    val Card: Color get() = if (isDark) Color(0xFF191B1F) else Color(0xFFFFFFFF)
+    val CardHigh: Color get() = if (isDark) Color(0xFF2C2E33) else Color(0xFFE5E8ED)
+    val Accent: Color = Color(0xFFB4D8FB)
+    val AccentText: Color get() = if (isDark) Color(0xFFB4D8FB) else Color(0xFF1F5E9E)
+    val OnAccent: Color = Color(0xFF0C0D0F)
+    val TextPrimary: Color get() = if (isDark) Color(0xFFF5F5F6) else Color(0xFF111418)
+    val TextMuted: Color get() = if (isDark) Color(0xFF9A9FA8) else Color(0xFF677080)
+    val Good: Color get() = if (isDark) Color(0xFF9DCFAB) else Color(0xFF2E7D4F)
+}
+
+/** Remembers the chosen theme on the phone. Only two choices: dark or light. */
+object ThemeStore {
+    private const val PREFS = "replock_theme"
+    private const val KEY_DARK = "dark"
+
+    /** Call once at startup, before the first screen is drawn. Defaults to dark. */
+    fun load(context: Context) {
+        Rl.isDark = try {
+            context.applicationContext
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_DARK, true)
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    fun set(context: Context, dark: Boolean) {
+        Rl.isDark = dark
+        try {
+            context.applicationContext
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_DARK, dark)
+                .apply()
+        } catch (_: Exception) {
+            // The choice still applies until the app closes.
+        }
+    }
+}
+
+/**
+ * A tap target with press feedback: the element shrinks slightly and springs back, like in
+ * most phone apps. Taps closer together than 350 ms are ignored, so a double tap cannot
+ * open a screen twice. Put it BEFORE .clip/.background so the whole card scales.
+ */
+fun Modifier.rlClickable(onClick: () -> Unit): Modifier = composed {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val lastClickAt = remember { longArrayOf(0L) }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
+        label = "pressScale"
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+            alpha = if (pressed) 0.92f else 1f
+        }
+        .rlClickable(interactionSource = source, indication = null) {
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastClickAt[0] > 350L) {
+                lastClickAt[0] = now
+                onClick()
+            }
+        }
 }
 
 enum class RlTab { TODAY, HISTORY }
@@ -85,12 +167,21 @@ private fun RowScope.RlTabItem(
     onClick: () -> Unit,
     icon: @Composable (Color) -> Unit
 ) {
-    val tint = if (selected) Rl.TextPrimary else Rl.TextMuted
+    val tint by animateColorAsState(
+        targetValue = if (selected) Rl.TextPrimary else Rl.TextMuted,
+        animationSpec = tween(durationMillis = 200),
+        label = "tabTint"
+    )
+    val indicatorWidth by animateDpAsState(
+        targetValue = if (selected) 36.dp else 0.dp,
+        animationSpec = tween(durationMillis = 240),
+        label = "tabIndicator"
+    )
     Column(
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
-            .clickable(onClick = onClick),
+            .rlClickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -105,10 +196,10 @@ private fun RowScope.RlTabItem(
         Spacer(modifier = Modifier.height(5.dp))
         Box(
             modifier = Modifier
-                .width(36.dp)
+                .width(indicatorWidth)
                 .height(3.dp)
                 .clip(RoundedCornerShape(50))
-                .background(if (selected) Rl.Accent else Color.Transparent)
+                .background(Rl.Accent)
         )
     }
 }

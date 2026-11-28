@@ -28,36 +28,41 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fitness.squatcounter.domain.ExerciseType
 
-/** One place for every color in the app. */
+/**
+ * Colors used by the older shared components (workout screen, buttons, chips). They now follow
+ * the app theme (dark or light) and the single pale-blue accent, so every screen matches.
+ */
 object AppColors {
-    val BgTop = Color(0xFF070B14)
-    val BgBottom = Color(0xFF111A30)
-    val Surface = Color(0xFF121A2B)
-    val SurfaceHigh = Color(0xFF1B2540)
-    val Outline = Color(0x22FFFFFF)
+    val BgTop: Color get() = Rl.Bg
+    val BgBottom: Color get() = Rl.Bg
+    val Surface: Color get() = Rl.Card
+    val SurfaceHigh: Color get() = Rl.CardHigh
+    val Outline: Color get() = if (Rl.isDark) Color(0x22FFFFFF) else Color(0x14000000)
 
-    val TextPrimary = Color(0xFFF8FAFC)
-    val TextMuted = Color(0xFF94A3B8)
+    val TextPrimary: Color get() = Rl.TextPrimary
+    val TextMuted: Color get() = Rl.TextMuted
 
-    val Indigo = Color(0xFF6366F1)
-    val Cyan = Color(0xFF22D3EE)
+    /** Kept for old call sites. Both brand colors are now the one pale-blue accent. */
+    val Indigo: Color get() = Rl.Accent
+    val Cyan: Color get() = Rl.Accent
 
-    val Good = Color(0xFF34D399)
+    val Good: Color get() = Rl.Good
     val Warn = Color(0xFFFBBF24)
     val Bad = Color(0xFFF87171)
     val BadDeep = Color(0xFFB91C1C)
 }
 
-/** The app's signature gradient colors: indigo to cyan. */
-val BrandGradient: List<Color> = listOf(AppColors.Indigo, AppColors.Cyan)
+/** The accent as a two-color list (both the same, so buttons are one flat color). */
+val BrandGradient: List<Color> get() = listOf(Rl.Accent, Rl.Accent)
 
-/** Full-screen dark gradient background. */
+/** Full-screen background in the current theme. */
 @Composable
 fun AppBackground(
     modifier: Modifier = Modifier,
@@ -66,7 +71,7 @@ fun AppBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(AppColors.BgTop, AppColors.BgBottom))),
+            .background(Rl.Bg),
         content = content
     )
 }
@@ -93,14 +98,14 @@ fun GradientButton(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
+            .rlClickable(onClick = onClick)
             .clip(RoundedCornerShape(18.dp))
-            .background(Brush.horizontalGradient(colors))
-            .clickable(onClick = onClick),
+            .background(Brush.horizontalGradient(colors)),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            color = Color.White,
+            color = if (colors.first().luminance() > 0.5f) Rl.OnAccent else Color.White,
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.6.sp
@@ -120,10 +125,10 @@ fun SoftButton(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
+            .rlClickable(onClick = onClick)
             .clip(RoundedCornerShape(18.dp))
             .background(AppColors.SurfaceHigh)
-            .border(1.dp, AppColors.Outline, RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
+            .border(1.dp, AppColors.Outline, RoundedCornerShape(18.dp)),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -152,7 +157,7 @@ fun AppChip(
         color = textColor,
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
-        modifier = (if (onClick != null) base.clickable(onClick = onClick) else base)
+        modifier = (if (onClick != null) base.rlClickable(onClick = onClick) else base)
             .padding(horizontal = 13.dp, vertical = 8.dp)
     )
 }
@@ -167,10 +172,10 @@ fun CircleIconButton(
     Box(
         modifier = modifier
             .size(40.dp)
+            .rlClickable(onClick = onClick)
             .clip(CircleShape)
             .background(AppColors.SurfaceHigh)
-            .border(1.dp, AppColors.Outline, CircleShape)
-            .clickable(onClick = onClick),
+            .border(1.dp, AppColors.Outline, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -191,7 +196,7 @@ fun AppPill(
 ) {
     Text(
         text = text,
-        color = Color.White,
+        color = if (color.luminance() > 0.5f) Rl.OnAccent else Color.White,
         fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
         modifier = modifier
@@ -227,7 +232,7 @@ fun ProgressRing(
             val topLeft = Offset(inset, inset)
 
             drawArc(
-                color = Color.White.copy(alpha = 0.10f),
+                color = Color.Gray.copy(alpha = 0.22f),
                 startAngle = -90f,
                 sweepAngle = 360f,
                 useCenter = false,
@@ -251,14 +256,8 @@ fun ProgressRing(
     }
 }
 
-/** Each exercise gets its own accent color. */
-fun ExerciseType.accent(): Color = when (this) {
-    ExerciseType.SQUATS -> Color(0xFF60A5FA)
-    ExerciseType.PUSHUPS -> Color(0xFFF472B6)
-    ExerciseType.PLANK -> Color(0xFF34D399)
-    ExerciseType.LUNGES -> Color(0xFFFBBF24)
-    ExerciseType.JUMPING_JACKS -> Color(0xFFA78BFA)
-}
+/** Every exercise uses the same accent, so the workout screens all look alike. */
+fun ExerciseType.accent(): Color = Rl.AccentText
 
 /** Emoji icon for each exercise (no icon library needed). */
 fun ExerciseType.emoji(): String = when (this) {
