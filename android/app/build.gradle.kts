@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.fitness.squatcounter"
+    namespace = "com.replock.app"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.fitness.squatcounter"
+        applicationId = "com.replock.app"
         minSdk = 29
         targetSdk = 34
         versionCode = 7

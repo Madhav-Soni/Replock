@@ -6,4 +6,4 @@ echo "== folder/package mismatches:"
 echo "== INTERNET lines: $(grep -c INTERNET app/src/main/AndroidManifest.xml)"
 echo "== build and tests:"
 ./gradlew cleanTestDebugUnitTest testDebugUnitTest 2>&1 | grep -E "^e: |FAILED|BUILD"
-grep -ho 'testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*"' app/build/test-results/testDebugUnitTest/*.xml | sed 's/testsuite name="com.fitness.squatcounter.//'
+grep -ho 'testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*"' app/build/test-results/testDebugUnitTest/*.xml | sed -E 's/testsuite name="com\.(fitness\.squatcounter|replock\.app)\.//'

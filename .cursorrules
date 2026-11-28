@@ -15,7 +15,7 @@ RepLock uses a self-hosted in-app update mechanism via GitHub Releases. **DO NOT
    ```
    *Do not delete `INTERNET` permission under the assumption of "offline only" — it is strictly required for the app to detect and download app updates.*
 
-2. **`android/app/src/main/java/com/fitness/squatcounter/MainActivity.kt` MUST retain:**
+2. **`android/app/src/main/java/com/replock/app/MainActivity.kt` MUST retain:**
    - The `updateManager` instance and `updateManager.checkForUpdates()` call in `onCreate()`.
    - The `UpdateDialog(...)` composable inside `setContent { ... }`.
 
@@ -29,7 +29,7 @@ RepLock uses a self-hosted in-app update mechanism via GitHub Releases. **DO NOT
 
 ⚠️ **All test files (`*Test.kt`) MUST strictly be placed in:**
 ```
-android/app/src/test/java/com/fitness/squatcounter/.../*Test.kt
+android/app/src/test/java/com/replock/app/.../*Test.kt
 ```
 **NEVER put `*Test.kt` inside `android/app/src/main/java/`!**
 

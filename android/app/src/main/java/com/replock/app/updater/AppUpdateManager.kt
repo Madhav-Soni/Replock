@@ -1,0 +1,147 @@
+package com.replock.app.updater
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.util.Log
+import com.replock.app.BuildConfig
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+class AppUpdateManager(private val context: Context) {
+
+    private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
+
+    private var downloadId: Long = -1
+
+    suspend fun checkForUpdates(
+        owner: String = "Madhav-Soni",
+        repo: String = "Replock"
+    ) = withContext(Dispatchers.IO) {
+        try {
+            _updateState.value = UpdateState.Checking
+
+            // First check version.json directly from repository raw content (never rate-limited)
+            val rawJsonUrl = "https://raw.githubusercontent.com/$owner/$repo/main/version.json"
+            val rawResponse = fetchHttpText(rawJsonUrl)
+
+            if (rawResponse != null) {
+                val json = JSONObject(rawResponse)
+                val remoteVersionCode = json.optInt("versionCode", 1)
+                val versionName = json.optString("versionName", "v$remoteVersionCode")
+                val downloadUrl = json.optString("downloadUrl", "")
+                val releaseNotes = json.optString("releaseNotes", "New update available!")
+
+                val currentVersionCode = BuildConfig.VERSION_CODE
+                Log.d("AppUpdateManager", "Raw check: current=$currentVersionCode, remote=$remoteVersionCode")
+
+                if (remoteVersionCode > currentVersionCode && downloadUrl.isNotBlank()) {
+                    _updateState.value = UpdateState.UpdateAvailable(
+                        AppUpdateInfo(
+                            latestVersionCode = remoteVersionCode,
+                            latestVersionName = versionName,
+                            downloadUrl = downloadUrl,
+                            releaseNotes = releaseNotes
+                        )
+                    )
+                    return@withContext
+                }
+            }
+
+            // Fallback to GitHub Releases API
+            val apiUrl = "https://api.github.com/repos/$owner/$repo/releases/latest"
+            val apiResponse = fetchHttpText(apiUrl, isApi = true)
+
+            if (apiResponse != null) {
+                val json = JSONObject(apiResponse)
+                val tagName = json.optString("tag_name", "")
+                val body = json.optString("body", "Bug fixes and improvements.")
+                val assets = json.optJSONArray("assets")
+
+                var downloadUrl = ""
+                if (assets != null) {
+                    for (i in 0 until assets.length()) {
+                        val asset = assets.getJSONObject(i)
+                        val name = asset.optString("name", "")
+                        if (name.endsWith(".apk", ignoreCase = true)) {
+                            downloadUrl = asset.optString("browser_download_url", "")
+                            break
+                        }
+                    }
+                }
+
+                val remoteVersionCode = parseVersionCode(tagName)
+                val currentVersionCode = BuildConfig.VERSION_CODE
+
+                if (remoteVersionCode > currentVersionCode && downloadUrl.isNotBlank()) {
+                    _updateState.value = UpdateState.UpdateAvailable(
+                        AppUpdateInfo(
+                            latestVersionCode = remoteVersionCode,
+                            latestVersionName = tagName,
+                            downloadUrl = downloadUrl,
+                            releaseNotes = body
+                        )
+                    )
+                    return@withContext
+                }
+            }
+
+            _updateState.value = UpdateState.Idle
+        } catch (e: Exception) {
+            Log.e("AppUpdateManager", "Failed to check update", e)
+            _updateState.value = UpdateState.Idle
+        }
+    }
+
+    private fun fetchHttpText(urlString: String, isApi: Boolean = false): String? {
+        return try {
+            val url = URL(urlString)
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8000
+                readTimeout = 8000
+                if (isApi) {
+                    setRequestProperty("Accept", "application/vnd.github.v3+json")
+                }
+                setRequestProperty("User-Agent", "RepLock-App")
+            }
+            if (conn.responseCode in 200..299) {
+                conn.inputStream.bufferedReader().use(BufferedReader::readText)
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun parseVersionCode(tag: String): Int {
+        val digitsOnly = tag.filter { it.isDigit() }
+        return digitsOnly.toIntOrNull() ?: 1
+    }
+
+    fun startDownload(updateInfo: AppUpdateInfo) {
+        try {
+            val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(updateInfo.downloadUrl)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(browserIntent)
+            _updateState.value = UpdateState.Idle
+        } catch (e: Exception) {
+            Log.e("AppUpdateManager", "Failed to open browser download", e)
+            _updateState.value = UpdateState.Error("Cannot open browser: ${e.localizedMessage}")
+        }
+    }
+
+    fun dismissUpdate() {
+        _updateState.value = UpdateState.Idle
+    }
+}
